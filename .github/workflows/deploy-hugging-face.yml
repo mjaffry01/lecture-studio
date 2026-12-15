@@ -42,6 +42,8 @@ jobs:
           python - <<'PY'
           import os
           import time
+          import re
+          from collections import deque
           from huggingface_hub import HfApi
 
           space = "MAJA01/LectureStudio"
@@ -65,6 +67,19 @@ jobs:
               if stage == "RUNNING":
                   break
               if stage in {"BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR", "PAUSED"}:
+                  info = api.space_info(space)
+                  print(f"Space SDK: {info.sdk}", flush=True)
+                  print(f"Dockerfile present: {any(item.rfilename == 'Dockerfile' for item in (info.siblings or []))}", flush=True)
+                  def clean(message):
+                      return re.sub(r"(hf_|sk-ant-|sk-proj-)[A-Za-z0-9_-]+", "[redacted]", str(message))
+                  for name, message in getattr(runtime, "raw", {}).items():
+                      if (name.lower().startswith("error") or name == "message") and message:
+                          print(f"Space diagnostic {name}: {clean(message)[:2000]}", flush=True)
+                  try:
+                      for line in deque(api.fetch_space_logs(space, build=True), maxlen=20):
+                          print(f"Build diagnostic: {clean(line)[:600]}", flush=True)
+                  except Exception as error:
+                      print(f"Build logs unavailable: {type(error).__name__}", flush=True)
                   raise SystemExit(f"Space could not start: {stage}")
               time.sleep(10)
           else:
