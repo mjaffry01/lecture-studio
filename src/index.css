@@ -421,3 +421,9 @@ body,
   .studio-fields { grid-template-columns: 1fr 1fr; }
   .studio-fields label:first-child { grid-column: 1 / -1; }
 }
+
+.studio-about { margin: 0 0 1.25rem; }
+.studio-about summary { cursor: pointer; font-weight: 650; }
+.studio-claude-settings { border: 1px solid #88a69a; border-radius: 8px; min-inline-size: 0; margin: 0 0 1.25rem; padding: .9rem 1rem; }
+.studio-claude-settings legend { font-weight: 700; padding: 0 .35rem; }
+.studio-claude-settings p { margin: .4rem 0 .8rem; }

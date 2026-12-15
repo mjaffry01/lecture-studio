@@ -1,3 +1,4 @@
+import { attachClaudeCheck, claudeDefaults, selectClaudeSettings } from './claude-settings.mjs';
 import { isStudioRequest } from './studio-origin.mjs';
 import { buildLecture, lectureInstructions, teachingProfile, validateRequest } from '../src/data/lectureFormat.js';
 import { attachLectureChat } from './lecture-chat.mjs';
@@ -25,12 +26,12 @@ function readDraft(result, input) {
 }
 
 export function claudeLectures(env, { hostedOrigin } = {}) {
-  const key = env.ANTHROPIC_API_KEY;
-  const model = env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
+  const defaults = claudeDefaults(env);
   let busy = false;
 
   function attach(server) {
-    attachLectureChat(server, { key, model, hostedOrigin });
+    attachLectureChat(server, { defaults, hostedOrigin });
+    attachClaudeCheck(server, defaults, hostedOrigin);
     server.middlewares.use('/api/lecture', async (req, res) => {
       function reply(status, data) {
         res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -38,11 +39,12 @@ export function claudeLectures(env, { hostedOrigin } = {}) {
       }
 
       if (!isStudioRequest(req, hostedOrigin)) return reply(403, { error: 'Open Lecture Studio at its configured address.' });
-      if (req.method === 'GET') return reply(200, { configured: Boolean(key), model });
+      if (req.method === 'GET') return reply(200, { configured: Boolean(defaults.key), model: defaults.model });
       if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') {
         return reply(405, { error: 'Send a JSON generation request.' });
       }
-      if (!key) return reply(503, { error: 'Set ANTHROPIC_API_KEY on the local server and restart it.' });
+      const { key, model, error, status } = selectClaudeSettings(req, defaults);
+      if (error) return reply(status, { error });
       if (busy) return reply(409, { error: 'A lecture is already being generated. Try again shortly.' });
 
       busy = true;

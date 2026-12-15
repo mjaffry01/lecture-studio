@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import App from './App';
 import { buildLecture, subjects } from './data/lectureFormat';
 import { readTabSession, writeTabSession } from './utils/tabSession';
+import { claudeModels, claudeRequestHeaders, recommendedClaudeModel } from './data/claudeModels';
 
 const initial = { topic: '', subject: subjects[0], grade: 6, minutes: 25, notes: '' };
 const served = window.location.protocol !== 'file:';
@@ -11,7 +12,15 @@ const fieldNames = { topic: 'Topic', notes: 'Source notes' };
 
 export default function LectureStudio() {
   const [form, setForm] = useState(() => ({ ...initial, ...readTabSession('draft') }));
-  const [configured, setConfigured] = useState(false);
+  const [serverClaude, setServerClaude] = useState(null);
+  const [claudeKey, setClaudeKey] = useState('');
+  const [chosenModel, setChosenModel] = useState('');
+  const [connection, setConnection] = useState({ pending: false, message: '' });
+  const model = chosenModel || serverClaude?.model || recommendedClaudeModel;
+  const claudeSettings = { key: claudeKey.trim(), model };
+  const canUseClaude = Boolean(serverClaude && (serverClaude.configured || claudeSettings.key));
+  const modelOptions = claudeModels.some(option => option.id === model)
+    ? claudeModels : [...claudeModels, { id: model, label: model, use: 'Model configured on the server.' }];
   const [status, setStatus] = useState(served ? 'Checking Claude connection…' : 'Start the local server to generate with Claude.');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -124,8 +133,9 @@ export default function LectureStudio() {
     fetch('/api/lecture')
       .then(response => response.json())
       .then(data => {
-        setConfigured(data.configured === true);
-        setStatus(data.configured ? `Claude configured · ${data.model}` : 'Set ANTHROPIC_API_KEY on the local server and restart it.');
+        if (typeof data.model !== 'string') throw new Error('Missing Claude configuration.');
+        setServerClaude(data);
+        setStatus('');
       })
       .catch(() => setStatus('Start the local server to generate with Claude.'));
   }, []);
@@ -140,12 +150,12 @@ export default function LectureStudio() {
 
   async function generate(event) {
     event.preventDefault();
-    if (dictation) return;
+    if (dictation || !canUseClaude) return;
     setError('');
     setPending(true);
     try {
       const response = await fetch('/api/lecture', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
+        method: 'POST', headers: claudeRequestHeaders(claudeSettings), body: JSON.stringify(form),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
@@ -154,6 +164,20 @@ export default function LectureStudio() {
       setError(failure.message || 'Lecture generation failed.');
     } finally {
       setPending(false);
+    }
+  }
+
+  async function testClaude() {
+    setConnection({ pending: true, message: '' });
+    try {
+      const response = await fetch('/api/claude-check', {
+        method: 'POST', headers: claudeRequestHeaders(claudeSettings), body: '{}',
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setConnection({ pending: false, message: 'Anthropic accepted the key and this model is available.' });
+    } catch (failure) {
+      setConnection({ pending: false, message: failure.message || 'The connection test failed.' });
     }
   }
 
@@ -181,7 +205,7 @@ export default function LectureStudio() {
   }
 
   if (activeLecture) return (
-    <App key={lessonSession.id} sessionId={lessonSession.id} lecture={activeLecture}
+    <App key={lessonSession.id} sessionId={lessonSession.id} lecture={activeLecture} claudeSettings={claudeSettings}
       onBack={() => setLessonSession(current => ({ ...current, open: false }))} onDownload={downloadLecture} />
   );
 
@@ -189,7 +213,35 @@ export default function LectureStudio() {
   return (
     <main className="lecture-studio ui-sans">
       <h1>Lecture Studio</h1>
-      <p>Generate a narrated blackboard lesson with an activity, knowledge checks, and an exit ticket.</p>
+      <p>Turn a topic and class level into a lesson you can teach or study from.</p>
+      <details className="studio-about">
+        <summary>What Lecture Studio does</summary>
+        <p>Choose a subject, standard, and duration. Claude builds a lesson with a chapter outline, worked examples, blackboard notes, annotated diagrams, vocabulary, practice questions, and an activity.</p>
+        <p>Play the lesson with captions and optional OpenAI narration. Pause to ask the tutor a follow-up question, export the lesson as JSON or PDF, or record the playback as video.</p>
+      </details>
+      {served && (
+        <fieldset className="studio-claude-settings" disabled={pending || connection.pending}>
+          <legend>Claude settings</legend>
+          <label>Anthropic API key
+            <input type="password" autoComplete="off" spellCheck={false} maxLength={512}
+              placeholder={serverClaude?.configured ? 'Server key is set. Enter your own only to override it.' : 'Enter your Anthropic API key'}
+              value={claudeKey} onChange={event => { setClaudeKey(event.target.value); setConnection({ pending: false, message: '' }); }} />
+          </label>
+          <p>A key entered here is kept in memory until you refresh or close the page. It is sent to this server for Claude requests.</p>
+          <label>Claude model
+            <select value={model} onChange={event => { setChosenModel(event.target.value); setConnection({ pending: false, message: '' }); }}>
+              {modelOptions.map(option => <option key={option.id} value={option.id}>
+                {option.label}{option.id === recommendedClaudeModel ? ' · Recommended' : ''}
+              </option>)}
+            </select>
+          </label>
+          <p>{modelOptions.find(option => option.id === model)?.use}</p>
+          <div className="studio-actions">
+            <button type="button" disabled={!canUseClaude} onClick={testClaude}>{connection.pending ? 'Checking…' : 'Test Claude connection'}</button>
+          </div>
+          {connection.message && <p role="status">{connection.message}</p>}
+        </fieldset>
+      )}
       <form onSubmit={generate}>
         <div className="studio-dictation-field">
           <label>Topic<input required maxLength={fieldLimits.topic} value={form.topic} onChange={event => update('topic', event.target.value)} placeholder="e.g. Photosynthesis or How local government works" /></label>
@@ -210,7 +262,7 @@ export default function LectureStudio() {
         <p role="status">{pending ? 'Claude is writing the lecture. This can take a minute or two.' : status}</p>
         {error && <p role="alert">{error}</p>}
         <div className="studio-actions">
-          <button disabled={!configured || pending || Boolean(dictation)} type="submit">Generate with Claude</button>
+          <button disabled={!canUseClaude || pending || connection.pending || Boolean(dictation)} type="submit">Generate with Claude</button>
           {saved && <button disabled={pending || Boolean(dictation)} type="button" onClick={() => setLessonSession(current => ({ ...current, open: true }))}>Open last lecture</button>}
         </div>
       </form>

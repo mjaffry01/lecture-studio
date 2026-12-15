@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { claudeRequestHeaders } from '../data/claudeModels';
 import { readTabSession, writeTabSession } from '../utils/tabSession';
 
-export function LectureChat({ sessionId, open, onClose, frontMatter, chapters, chapter, beat }) {
+export function LectureChat({ sessionId, claudeSettings, open, onClose, frontMatter, chapters, chapter, beat }) {
   const [restored] = useState(() => {
     const snapshot = readTabSession('chat');
     return snapshot?.id === sessionId ? snapshot : {};
@@ -48,7 +49,7 @@ export function LectureChat({ sessionId, open, onClose, frontMatter, chapters, c
     try {
       const response = await fetch('/api/lecture-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: claudeRequestHeaders(claudeSettings),
         body: JSON.stringify({
           context, question: text,
           history: messages.slice(-8).map(message => ({ ...message, content: message.content.slice(0, 4000) })),

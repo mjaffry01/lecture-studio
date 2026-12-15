@@ -9,6 +9,22 @@ app_port: 7860
 
 # Lecture Studio
 
+## What the tool does
+
+Lecture Studio turns a topic, subject, class level, and time limit into a teachable lesson. Claude writes a chapter outline and explanations, creates annotated diagrams, adds blackboard notes and vocabulary, and includes worked examples, practice questions, and an activity. Teachers can use it to prepare or present a lesson. Students can replay a section and ask the tutor follow-up questions.
+
+The player supports captions and optional OpenAI narration. Export JSON to reopen a lecture later, print a PDF with the board and figures, or record the lesson as a video. A refresh in the same tab restores the current session.
+
+## Set up Claude
+
+Enter an Anthropic API key in **Claude settings**, choose a model, and select **Test Claude connection**. An entered key is kept in page memory and sent to the server for requests. It clears on refresh. For a private hosted Space, an administrator can instead store the key in the Space setting named `ANTHROPIC_API_KEY`.
+
+| Model | When to use it |
+|---|---|
+| Claude Sonnet 5.5 | Recommended for full lessons with figures and questions. |
+| Claude Haiku 5.5 | Lower-cost option for short drafts or simpler topics. |
+| Claude Opus 5.5 | Higher-cost option for difficult topics and worked explanations. |
+
 Generate science and social science lessons with your own Anthropic API key. Each lesson includes narrated chalkboard notes, an activity, knowledge checks, and an exit ticket. The original water-states lesson is available separately as `water-states-lecture.html`.
 
 ## Start on Windows
@@ -37,4 +53,4 @@ A refresh in the same tab restores the form, latest lecture, playback position, 
 
 ## Run on Hugging Face Spaces
 
-Create a private Space with the Docker SDK and push this repository branch to the Space's main branch. In the Space's Settings, add ANTHROPIC_API_KEY as a Secret. Add OPENAI_API_KEY as a second Secret if you want spoken narration. The Space supplies its application hostname at runtime. Keep the Space private while using your own provider keys.
+Create a private Space with the Docker SDK and push this repository branch to the Space's main branch. Use the Studio's Claude settings to enter a key for the current page or add ANTHROPIC_API_KEY as a Space Secret for the private deployment. Add OPENAI_API_KEY as a second Secret if you want spoken narration. The Space supplies its application hostname at runtime. Keep the Space private while using your own provider keys.

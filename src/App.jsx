@@ -15,7 +15,7 @@ import { readTabSession, writeTabSession } from './utils/tabSession';
 
 const NO_BADGES = [];
 
-export default function App({ lecture, onBack, onDownload, sessionId = 'water-example' }) {
+export default function App({ lecture, onBack, onDownload, claudeSettings, sessionId = 'water-example' }) {
   const { FRONT_MATTER, LECTURE_CHAPTERS, STUDENT_HANDOUT, EXAM_CONNECTION } = lecture || water;
   const EXPLORER_BADGES = lecture ? NO_BADGES : water.EXPLORER_BADGES;
   const [restored] = useState(() => {
@@ -934,7 +934,7 @@ export default function App({ lecture, onBack, onDownload, sessionId = 'water-ex
         </section>
       </main>
       <div id="lecture-chat-panel">
-        <LectureChat sessionId={sessionId} open={chatOpen} onClose={() => { setChatOpen(false); chatButton.current?.focus(); }}
+        <LectureChat sessionId={sessionId} claudeSettings={claudeSettings} open={chatOpen} onClose={() => { setChatOpen(false); chatButton.current?.focus(); }}
           frontMatter={FRONT_MATTER} chapters={LECTURE_CHAPTERS} chapter={chapter} beat={beat} />
       </div>
 
