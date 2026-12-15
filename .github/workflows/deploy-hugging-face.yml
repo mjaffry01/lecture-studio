@@ -1,0 +1,55 @@
+name: Deploy Lecture Studio to Hugging Face
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-lecture-studio-hugging-face
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: hugging-face
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install the Hugging Face client
+        run: python -m pip install huggingface_hub
+      - name: Upload the app to the private Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "::error::Add the HF_TOKEN repository secret before deploying."
+            exit 1
+          fi
+          export DEPLOY_DIR="$(mktemp -d)"
+          git archive HEAD Dockerfile .dockerignore README.md index.html package.json package-lock.json vite.config.js src scripts | tar -x -C "$DEPLOY_DIR"
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+
+          space = "MAJA01/LectureStudio"
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          info = api.repo_info(repo_id=space, repo_type="space")
+          if info.private is not True:
+              raise SystemExit("Set the target Space to Private before deploying.")
+          api.upload_folder(
+              repo_id=space,
+              repo_type="space",
+              folder_path=os.environ["DEPLOY_DIR"],
+              parent_commit=info.sha,
+              commit_message="Deploy Lecture Studio from GitHub",
+          )
+          print(f"Uploaded the application to https://huggingface.co/spaces/{space}")
+          PY
