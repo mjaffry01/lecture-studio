@@ -30,7 +30,7 @@ jobs:
         run: python -m pip install huggingface_hub
       - name: Upload the app to the private Space
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN || secrets.HF }}
+          HF_TOKEN: ${{ secrets.HF || secrets.HF_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "${HF_TOKEN:-}" ]; then
