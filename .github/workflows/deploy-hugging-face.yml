@@ -31,6 +31,7 @@ jobs:
       - name: Upload the app to the private Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MAKE_SPACE_PRIVATE: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[make-space-private]') }}
         run: |
           set -euo pipefail
           if [ -z "${HF_TOKEN:-}" ]; then
@@ -46,6 +47,11 @@ jobs:
           space = "MAJA01/LectureStudio"
           api = HfApi(token=os.environ["HF_TOKEN"])
           info = api.repo_info(repo_id=space, repo_type="space")
+          if info.private is not True and os.environ.get("MAKE_SPACE_PRIVATE") == "true":
+              api.update_repo_settings(repo_id=space, repo_type="space", private=True)
+              info = api.repo_info(repo_id=space, repo_type="space")
+              if info.private is True:
+                  print("Hugging Face confirmed the Space is private.")
           if info.private is not True:
               raise SystemExit("Set the target Space to Private before deploying.")
           api.upload_folder(
