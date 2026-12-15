@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${HF_TOKEN:-}" ]; then
-            echo "::error::Add the HF_TOKEN repository secret before deploying."
+            echo "::error::Add HF_TOKEN under Settings > Secrets and variables > Actions > Repository secrets in mjaffry01/lecture-studio."
             exit 1
           fi
           export DEPLOY_DIR="$(mktemp -d)"
