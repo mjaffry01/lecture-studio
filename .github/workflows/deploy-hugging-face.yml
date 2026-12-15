@@ -30,11 +30,11 @@ jobs:
         run: python -m pip install huggingface_hub
       - name: Upload the app to the private Space
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN || secrets.HF }}
         run: |
           set -euo pipefail
           if [ -z "${HF_TOKEN:-}" ]; then
-            echo "::error::Add HF_TOKEN under Settings > Secrets and variables > Actions > Repository secrets in mjaffry01/lecture-studio."
+            echo "::error::Add HF_TOKEN or HF under Settings > Secrets and variables > Actions > Repository secrets in mjaffry01/lecture-studio."
             exit 1
           fi
           export DEPLOY_DIR="$(mktemp -d)"
