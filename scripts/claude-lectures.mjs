@@ -1,3 +1,4 @@
+import { isStudioRequest } from './studio-origin.mjs';
 import { buildLecture, lectureInstructions, teachingProfile, validateRequest } from '../src/data/lectureFormat.js';
 import { attachLectureChat } from './lecture-chat.mjs';
 
@@ -23,22 +24,20 @@ function readDraft(result, input) {
   }
 }
 
-export function claudeLectures(env) {
+export function claudeLectures(env, { hostedOrigin } = {}) {
   const key = env.ANTHROPIC_API_KEY;
   const model = env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
   let busy = false;
 
   function attach(server) {
-    attachLectureChat(server, { key, model });
+    attachLectureChat(server, { key, model, hostedOrigin });
     server.middlewares.use('/api/lecture', async (req, res) => {
       function reply(status, data) {
         res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify(data));
       }
 
-      const localHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '');
-      const sameOrigin = !req.headers.origin || req.headers.origin === `http://${req.headers.host}`;
-      if (!localHost || !sameOrigin) return reply(403, { error: 'Open the lecture studio on localhost.' });
+      if (!isStudioRequest(req, hostedOrigin)) return reply(403, { error: 'Open Lecture Studio at its configured address.' });
       if (req.method === 'GET') return reply(200, { configured: Boolean(key), model });
       if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') {
         return reply(405, { error: 'Send a JSON generation request.' });

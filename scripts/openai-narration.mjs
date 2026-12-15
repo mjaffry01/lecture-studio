@@ -1,6 +1,7 @@
+import { isStudioRequest } from './studio-origin.mjs';
 import { openAIVoices } from '../src/data/openAIVoices.js';
 
-export function openAINarration(env) {
+export function openAINarration(env, { hostedOrigin } = {}) {
   const key = env.OPENAI_API_KEY;
   const model = env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts';
 
@@ -11,10 +12,7 @@ export function openAINarration(env) {
         res.end(JSON.stringify({ error: message }));
       }
 
-      if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '') ||
-          (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) {
-        return error(403, 'Open Lecture Studio on localhost.');
-      }
+      if (!isStudioRequest(req, hostedOrigin)) return error(403, 'Open Lecture Studio at its configured address.');
       if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') {
         return error(405, 'Send a JSON narration request.');
       }

@@ -1,3 +1,12 @@
+---
+title: Lecture Studio
+emoji: 📚
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+---
+
 # Lecture Studio
 
 Generate science and social science lessons with your own Anthropic API key. Each lesson includes narrated chalkboard notes, an activity, knowledge checks, and an exit ticket. The original water-states lesson is available separately as `water-states-lecture.html`.
@@ -25,3 +34,7 @@ To make a video, select **Record lecture** before starting playback. Choose the 
 Set `OPENAI_API_KEY` in your environment or in `.env.local` to hear generated lectures narrated by OpenAI. The player sends narration text to OpenAI and lets you choose the voice. The default model is `gpt-4o-mini-tts`. Set `OPENAI_TTS_MODEL` to override it with a compatible Speech API model. If OpenAI audio is unavailable, the player shows the error and continues with captions. Start or restart the local server after changing either key or the model.
 
 A refresh in the same tab restores the form, latest lecture, playback position, answers, and tutor chat. Playback restarts paused. Use the export buttons to keep a copy after closing the tab. Download recorded video before refreshing or leaving the player.
+
+## Run on Hugging Face Spaces
+
+Create a private Space with the Docker SDK and push this repository branch to the Space's main branch. In the Space's Settings, add ANTHROPIC_API_KEY as a Secret. Add OPENAI_API_KEY as a second Secret if you want spoken narration. The Space supplies its application hostname at runtime. Keep the Space private while using your own provider keys.
