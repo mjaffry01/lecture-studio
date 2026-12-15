@@ -1,4 +1,5 @@
 name: Deploy Lecture Studio to Hugging Face
+run-name: Deploy Lecture Studio to MAJA01/LectureStudio
 
 on:
   workflow_dispatch:
