@@ -54,3 +54,18 @@ A refresh in the same tab restores the form, latest lecture, playback position, 
 ## Run on Hugging Face Spaces
 
 Create a private Space with the Docker SDK and push this repository branch to the Space's main branch. Use the Studio's Claude settings to enter a key for the current page or add ANTHROPIC_API_KEY as a Space Secret for the private deployment. Add OPENAI_API_KEY as a second Secret if you want spoken narration. The Space supplies its application hostname at runtime. Keep the Space private while using your own provider keys.
+
+## Distribute Lecture Studio on Windows
+
+On Windows x64, run `npm ci` and `npm run installer:win` to create an installer under `release/`. The installed copy starts a loopback-only server and opens the default browser. Use the Lecture Studio icon in the Windows notification area to reopen the browser, check for updates, or quit. Node.js is bundled in the installer. The recipient supplies an Anthropic API key in Claude settings. OpenAI narration is optional and can use an `OPENAI_API_KEY` environment variable on the recipient's computer.
+
+The Windows installer workflow runs on pushes to `hugging-face` and uploads the installer as a GitHub Actions artifact. To enable signed public updates from the private source repository, configure these settings on the source repository:
+
+| Setting | Value |
+| --- | --- |
+| Actions variable `WINDOWS_RELEASE_REPOSITORY` | The `owner/name` of a separate public repository for installers |
+| Actions secret `WINDOWS_RELEASE_TOKEN` | A token with Contents write access limited to that downloads repository |
+| Actions secret `WINDOWS_SIGNING_CERTIFICATE` | Base64-encoded Windows Authenticode code-signing PFX |
+| Actions secret `WINDOWS_SIGNING_PASSWORD` | The PFX password |
+
+The workflow builds and smoke-tests a versioned installer, verifies its signature, then publishes the installer and update metadata. Recipients should install the first signed release. After that, the studio checks for a new version on launch and offers **Update and restart**. A build without a configured release repository is available as a manual test installer and has no automatic update feed.

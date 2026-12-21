@@ -1,0 +1,72 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [hugging-face]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lecture-studio-windows-release
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      LECTURE_STUDIO_RELEASE_REPO: ${{ vars.WINDOWS_RELEASE_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build installer
+        env:
+          WIN_CSC_LINK: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+        run: |
+          npm version "1.0.$env:GITHUB_RUN_NUMBER" --no-git-tag-version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run installer:win
+      - name: Smoke test the packaged app
+        run: |
+          $exe = Join-Path $PWD 'release/win-unpacked/Lecture Studio.exe'
+          $app = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+          if (!$app.WaitForExit(30000)) { $app.Kill(); throw 'The packaged app did not start within 30 seconds.' }
+          if ($app.ExitCode -ne 0) { throw "Packaged app failed with exit code $($app.ExitCode)." }
+      - name: Save installer for download
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lecture-Studio-Windows
+          path: release/LectureStudio-Setup-*.exe
+          if-no-files-found: error
+      - name: Publish signed update and installer
+        if: github.ref == 'refs/heads/hugging-face' && vars.WINDOWS_RELEASE_REPOSITORY != ''
+        env:
+          GH_TOKEN: ${{ secrets.WINDOWS_RELEASE_TOKEN }}
+        run: |
+          if (!$env:GH_TOKEN) { throw 'Set WINDOWS_RELEASE_TOKEN to publish the update.' }
+          if ($env:LECTURE_STUDIO_RELEASE_REPO -ieq $env:GITHUB_REPOSITORY) { throw 'Use a separate public downloads repository.' }
+          $visibility = gh repo view $env:LECTURE_STUDIO_RELEASE_REPO --json visibility --jq '.visibility'
+          if ($LASTEXITCODE -ne 0 -or $visibility -ne 'PUBLIC') { throw 'The configured downloads repository must be public.' }
+
+          $installer = Get-Item release/LectureStudio-Setup-*.exe
+          if ((Get-AuthenticodeSignature -LiteralPath $installer.FullName).Status -ne 'Valid') { throw 'The installer must have a valid Authenticode signature.' }
+          $version = [version]("1.0.$env:GITHUB_RUN_NUMBER")
+          $tag = "v$version"
+          $latest = gh release list -R $env:LECTURE_STUDIO_RELEASE_REPO --exclude-drafts --exclude-pre-releases --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($latest -and [version]($latest.TrimStart('v')) -ge $version) {
+            Write-Output "Release $latest is already current."
+            exit 0
+          }
+
+          $assets = @($installer.FullName, (Get-Item release/latest.yml -ErrorAction Stop).FullName)
+          $assets += @(Get-ChildItem release -Filter '*.blockmap' | ForEach-Object FullName)
+          gh release create $tag $assets --repo $env:LECTURE_STUDIO_RELEASE_REPO --title "Lecture Studio $version" --notes 'Windows x64 installer. Open Lecture Studio from the Start menu after installation.' --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

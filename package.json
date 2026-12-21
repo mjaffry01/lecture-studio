@@ -6,15 +6,23 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "installer:win": "npm run build && node desktop/build-windows.cjs"
   },
   "dependencies": {
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "electron-updater": "6.8.12"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^5.4.11",
-    "vite-plugin-singlefile": "^2.0.3"
-  }
+    "vite-plugin-singlefile": "^2.0.3",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "main": "desktop/main.cjs",
+  "productName": "Lecture Studio",
+  "description": "Build and present interactive classroom lectures.",
+  "author": "Mohammed Ali Jaffry"
 }
