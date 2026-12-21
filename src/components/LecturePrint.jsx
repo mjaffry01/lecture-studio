@@ -13,6 +13,7 @@ export function LecturePrint({ frontMatter, chapters, handout }) {
       {chapters.map(chapter => (
         <section key={chapter.id}>
           <h2>{chapter.title}</h2>
+          {chapter.cases && <p><strong>Problem types covered</strong> {chapter.cases.join(' · ')}</p>}
           {chapter.beats.map(beat => (
             <div key={beat.id} className="print-lecture-beat">
               <p className="print-transcript">{beat.spoken}</p>

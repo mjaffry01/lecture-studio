@@ -1,9 +1,10 @@
 import { attachClaudeCheck, claudeDefaults, selectClaudeSettings } from './claude-settings.mjs';
 import { isStudioRequest } from './studio-origin.mjs';
 import { buildLecture, lectureInstructions, teachingProfile, validateRequest } from '../src/data/lectureFormat.js';
+import { generateMaths } from './maths-lectures.mjs';
 import { attachLectureChat } from './lecture-chat.mjs';
 
-function readDraft(result, input) {
+function readDraft(result, validate) {
   if (result.stop_reason === 'max_tokens') return { issue: 'the response reached its output limit' };
   if (result.stop_reason === 'refusal') return { refused: true };
   const text = (Array.isArray(result.content) ? result.content : [])
@@ -17,11 +18,17 @@ function readDraft(result, input) {
     return { issue: 'the response did not contain complete JSON' };
   }
   try {
-    buildLecture(lecture, input, { requireTeachingDetails: true });
-    return { lecture };
+    return { lecture: validate(lecture) };
   } catch (error) {
     const field = /^Invalid lecture data at ([\w .[\]-]+)\.$/.exec(error.message)?.[1];
-    return { issue: field ? `missing or invalid ${field}` : 'the response did not match the lecture format' };
+    return { issue: field ? `missing or invalid ${field}` : error.message };
+  }
+}
+
+class GenerationError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
   }
 }
 
@@ -65,41 +72,53 @@ export function claudeLectures(env, { hostedOrigin } = {}) {
         }
 
         const signal = AbortSignal.timeout(240000);
-        let issue;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const retry = issue
-            ? `\n\nThe previous draft failed because ${issue}. Rebuild the full lecture and correct that issue. Use about 5–6 chapters with 1–2 beats each, concise narration, and all required teaching details. Output only the complete JSON object.`
-            : '';
-          const upstream = await fetch('https://api.anthropic.com/v1/messages', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-api-key': key,
-              'anthropic-version': '2023-06-01',
-            },
-            body: JSON.stringify({
-              model, max_tokens: 12000, system: `${lectureInstructions}\n\n${teachingProfile(input)}${retry}`,
-              messages: [{ role: 'user', content: JSON.stringify(input) }],
-            }),
-            signal,
-          });
-          if (!upstream.ok) {
-            const reasons = {
-              400: 'Check the configured Claude model.',
-              401: 'Anthropic rejected the configured API key.',
-              403: 'The key lacks access to this Claude model.',
-              404: 'The configured Claude model was unavailable.',
-              429: 'Anthropic rate-limited the request. Try again shortly.',
-            };
-            return reply(502, { error: reasons[upstream.status] || `Claude returned HTTP ${upstream.status}.` });
+        async function requestDraft(part, instructions, payload, maxTokens, validate) {
+          let issue;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const retry = issue ? '\n\nThe previous response failed because ' + issue
+              + '. Correct this issue and return the complete JSON for this request. Use concise narration and diagrams.'
+              : '';
+            const upstream = await fetch('https://api.anthropic.com/v1/messages', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-api-key': key,
+                'anthropic-version': '2023-06-01',
+              },
+              body: JSON.stringify({
+                model, max_tokens: maxTokens, system: instructions + retry,
+                messages: [{ role: 'user', content: JSON.stringify(payload) }],
+              }),
+              signal,
+            });
+            if (!upstream.ok) {
+              const reasons = {
+                400: 'Check the configured Claude model.',
+                401: 'Anthropic rejected the configured API key.',
+                403: 'The key lacks access to this Claude model.',
+                404: 'The configured Claude model was unavailable.',
+                429: 'Anthropic rate-limited the request. Try again shortly.',
+              };
+              throw new GenerationError(502, reasons[upstream.status] || 'Claude returned HTTP ' + upstream.status + '.');
+            }
+            const draft = readDraft(await upstream.json(), validate);
+            if (draft.lecture) return draft.lecture;
+            if (draft.refused) throw new GenerationError(422, 'Claude declined to generate this lecture. Review the topic and source notes.');
+            issue = draft.issue;
           }
-          const draft = readDraft(await upstream.json(), input);
-          if (draft.lecture) return reply(200, { lecture: draft.lecture, subject: input.subject, grade: input.grade });
-          if (draft.refused) return reply(422, { error: 'Claude declined to generate this lecture. Review the topic and source notes.' });
-          issue = draft.issue;
+          throw new GenerationError(502, 'Claude could not finish the ' + part + ' after two attempts. Last issue: ' + issue + '.');
         }
-        return reply(502, { error: `Claude could not produce a usable lecture after two attempts. Last issue: ${issue}.` });
+
+        const lecture = input.subject === 'Maths'
+          ? await generateMaths(input, requestDraft)
+          : await requestDraft('lecture', lectureInstructions + '\n\n' + teachingProfile(input),
+            input, 12000, draft => {
+              buildLecture(draft, input, { requireTeachingDetails: true });
+              return draft;
+            });
+        return reply(200, { lecture, subject: input.subject, grade: input.grade });
       } catch (error) {
+        if (error instanceof GenerationError) return reply(error.status, { error: error.message });
         if (error.name === 'TimeoutError') return reply(504, { error: 'Claude took too long to generate the lecture. Try a shorter duration or fewer source notes.' });
         return reply(502, { error: 'The local server could not finish contacting Claude. Check your connection and try again.' });
       } finally {

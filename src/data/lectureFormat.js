@@ -95,6 +95,45 @@ function illustration(visual, path) {
   return { kind: 'illustration', title: string(visual.title, `${path}.title`), caption, shapes, callouts };
 }
 
+function mathsDiagram(visual, path) {
+  const isBar = visual.kind === 'bar-model';
+  const title = string(visual.title, path + '.title');
+  const caption = string(visual.caption, path + '.caption');
+  const unit = string(visual.unit, path + '.unit');
+  check(unit.length <= 20, path + '.unit');
+  const entries = list(visual.entries, path + '.entries', 2, isBar ? 4 : 5, (item, field) => {
+    const label = string(item?.label, field + '.label');
+    const value = item?.value;
+    check(label.length <= 55 && Number.isFinite(value) && Math.abs(value) <= 1e12 &&
+      (!isBar || value >= 0), field);
+    return { label, value };
+  });
+  const values = entries.map(entry => entry.value);
+  const min = isBar ? 0 : Math.min(...values);
+  const max = Math.max(...values);
+  check(max > min, path + '.entries.range');
+  const xFor = value => 36 + (value - min) / (max - min) * 328;
+  const shapes = [];
+  const callouts = [];
+  const colors = ['cyan', 'mint', 'yellow', 'white'];
+
+  if (!isBar) shapes.push({ kind: 'line', x: 22, y: 119, toX: 378, toY: 119, color: 'white' });
+  entries.forEach(({ value, label }, index) => {
+    const x = xFor(value);
+    const y = isBar ? 41 + index * 51 : [94, 144, 66, 172, 38][index];
+    const color = colors[index % colors.length];
+    if (isBar) {
+      if (value > 0) shapes.push({ kind: 'box', x: 36, y: y - 10, w: x - 36, h: 20, color, fill: true });
+      shapes.push({ kind: 'line', x, y: y - 14, toX: x, toY: y + 14, color });
+    } else {
+      shapes.push({ kind: 'line', x, y: 111, toX: x, toY: 127, color });
+      shapes.push({ kind: 'line', x, y: 119, toX: x, toY: y, color, dashed: true });
+    }
+    callouts.push({ x, y, label, detail: unit === 'unitless' ? String(value) : value + ' ' + unit });
+  });
+  return { kind: 'illustration', title, caption, shapes, callouts };
+}
+
 export function buildLecture(raw, { subject, grade }, { requireTeachingDetails = false } = {}) {
   check(raw && typeof raw === 'object', 'lecture');
   const answerKey = [];
@@ -104,6 +143,7 @@ export function buildLecture(raw, { subject, grade }, { requireTeachingDetails =
       id: path,
       templateStep: string(chapter.title, `${path}.title`),
       title: chapter.title.trim(),
+      cases: chapter.cases == null ? undefined : list(chapter.cases, path + '.cases', 1, 3, string),
       duration: `${chapter.minutes} min`,
       scene: 'generated',
       beats: list(chapter.beats, `${path}.beats`, 1, 6, (beat, id) => {
@@ -126,7 +166,9 @@ export function buildLecture(raw, { subject, grade }, { requireTeachingDetails =
         let visual;
         if (beat.visual != null) {
           const { kind, items } = beat.visual;
-          if (kind === 'illustration') {
+          if (['bar-model', 'number-line'].includes(kind)) {
+            visual = mathsDiagram(beat.visual, id + '.visual');
+          } else if (kind === 'illustration') {
             visual = illustration(beat.visual, `${id}.visual`);
           } else {
             check(['sequence', 'timeline', 'comparison', 'cycle', 'cause-effect'].includes(kind), `${id}.visual.kind`);

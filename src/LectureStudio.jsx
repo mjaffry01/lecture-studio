@@ -252,14 +252,14 @@ export default function LectureStudio() {
             {subjects.map(subject => <option key={subject}>{subject}</option>)}
           </select></label>
           <label>Standard<input type="number" required min={1} max={12} value={Number.isFinite(form.grade) ? form.grade : ''} onChange={event => update('grade', event.target.valueAsNumber)} /></label>
-          <label>Minutes<input type="number" required min={5} max={90} value={Number.isFinite(form.minutes) ? form.minutes : ''} onChange={event => update('minutes', event.target.valueAsNumber)} /></label>
+          <label>Classroom minutes<input type="number" required min={5} max={90} value={Number.isFinite(form.minutes) ? form.minutes : ''} onChange={event => update('minutes', event.target.valueAsNumber)} /></label>
         </div>
         <div className="studio-dictation-field">
           <label>Source notes or syllabus (optional)<textarea rows={5} maxLength={fieldLimits.notes} value={form.notes} onChange={event => update('notes', event.target.value)} /></label>
           {dictationButton('notes')}
         </div>
         <p role="status">{Recognition ? dictationStatus : 'This browser does not provide speech recognition. You can still type in both fields.'}</p>
-        <p role="status">{pending ? 'Claude is writing the lecture. This can take a minute or two.' : status}</p>
+        <p role="status">{pending ? 'Claude is preparing the lesson and checking the diagrams.' : status}</p>
         {error && <p role="alert">{error}</p>}
         <div className="studio-actions">
           <button disabled={!canUseClaude || pending || connection.pending || Boolean(dictation)} type="submit">Generate with Claude</button>
